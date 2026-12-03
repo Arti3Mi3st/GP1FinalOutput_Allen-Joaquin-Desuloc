@@ -12,6 +12,7 @@ public class GameUIController : MonoBehaviour
     // ==================================
 
     [Title("Player Reference")]
+
     [SerializeField, Required]
     private PlayerHealth playerHealth;
 
@@ -21,6 +22,7 @@ public class GameUIController : MonoBehaviour
     // ==================================
 
     [Title("Heart UI")]
+
     [SerializeField, Required]
     private Image[] heartImages;
 
@@ -36,6 +38,7 @@ public class GameUIController : MonoBehaviour
     // ==================================
 
     [Title("Timer UI")]
+
     [SerializeField, Required]
     private TMP_Text timerText;
 
@@ -59,13 +62,7 @@ public class GameUIController : MonoBehaviour
     private Image pauseBG;
 
     [SerializeField, Required]
-    private RectTransform pauseMenu;
-
-    [SerializeField, Required]
-    private RectTransform openTarget;
-
-    [SerializeField, Required]
-    private RectTransform closeTarget;
+    private CanvasGroup pauseMenuCanvasGroup;
 
     [SerializeField, Range(0f, 1f)]
     private float overlayAlpha = 0.65f;
@@ -74,10 +71,10 @@ public class GameUIController : MonoBehaviour
     private float pauseAnimationDuration = 0.5f;
 
     [SerializeField]
-    private Ease pauseEase = Ease.OutBack;
+    private Ease pauseEase = Ease.OutQuad;
 
     [SerializeField]
-    private Ease resumeEase = Ease.InBack;
+    private Ease resumeEase = Ease.InQuad;
 
     [SerializeField, ReadOnly]
     private bool isPaused;
@@ -86,7 +83,37 @@ public class GameUIController : MonoBehaviour
 
 
     // ==================================
-    // DOTWEEN HEALTH SETTINGS
+    // OPTIONS MENU
+    // ==================================
+
+    [Title("Options Menu")]
+
+    [SerializeField, Required]
+    private RectTransform optionsMenuPanel;
+
+    [SerializeField, Required]
+    private RectTransform openTarget;
+
+    [SerializeField, Required]
+    private RectTransform closedTarget;
+
+    [SerializeField, MinValue(0.01f)]
+    private float optionsAnimationDuration = 0.5f;
+
+    [SerializeField]
+    private Ease optionsEase = Ease.OutQuad;
+
+    [SerializeField]
+    private Ease optionsCloseEase = Ease.InQuad;
+
+    [SerializeField, ReadOnly]
+    private bool isOptionsOpen;
+
+    private bool isOptionsTransitioning;
+
+
+    // ==================================
+    // HEART ANIMATION SETTINGS
     // ==================================
 
     [Title("Heart Animation Settings")]
@@ -120,21 +147,32 @@ public class GameUIController : MonoBehaviour
         if (playerHealth == null)
         {
             Debug.LogError("PlayerHealth is not assigned!");
-            return;
+        }
+        else
+        {
+            RefreshHearts(false);
         }
 
-        RefreshHearts(false);
+        if (pauseBG != null)
+        {
+            pauseBG.color = new Color(
+                pauseBG.color.r,
+                pauseBG.color.g,
+                pauseBG.color.b,
+                0f
+            );
 
-        pauseBG.color = new Color(
-            pauseBG.color.r,
-            pauseBG.color.g,
-            pauseBG.color.b,
-            0f
-        );
+            pauseBG.raycastTarget = false;
+        }
 
-        pauseBG.raycastTarget = false;
+        if (pauseMenuCanvasGroup != null)
+        {
+            pauseMenuCanvasGroup.alpha = 0f;
+            pauseMenuCanvasGroup.interactable = false;
+            pauseMenuCanvasGroup.blocksRaycasts = false;
+        }
 
-        pauseMenu.position = closeTarget.position;
+        InitializeOptionsMenu();
 
         if (startTimerOnAwake)
             StartTimer();
@@ -168,9 +206,10 @@ public class GameUIController : MonoBehaviour
             playerHealth.OnHealthChanged -= UpdateHealthUI;
 
         PlayerHealth.OnPlayerDeath -= HandlePlayerDeath;
-
-        pauseMenu?.DOKill();
+        
         pauseBG?.DOKill();
+        pauseMenuCanvasGroup?.DOKill();
+        optionsMenuPanel?.DOKill();
 
         if (isPaused)
         {
@@ -191,6 +230,9 @@ public class GameUIController : MonoBehaviour
 
     private void RefreshHearts(bool animate)
     {
+        if (playerHealth == null)
+            return;
+
         int currentHealth = Mathf.Clamp(
             playerHealth.health,
             0,
@@ -325,25 +367,28 @@ public class GameUIController : MonoBehaviour
 
         pauseBG.raycastTarget = true;
 
-        pauseMenu.DOKill();
         pauseBG.DOKill();
+        pauseMenuCanvasGroup.DOKill();
+
+        pauseMenuCanvasGroup.interactable = true;
+        pauseMenuCanvasGroup.blocksRaycasts = true;
 
         Sequence pauseSequence = DOTween.Sequence();
 
         pauseSequence.SetUpdate(true);
-
+        
         pauseSequence.Join(
-            pauseMenu.DOMove(
-                openTarget.position,
+            pauseBG.DOFade(
+                overlayAlpha,
                 pauseAnimationDuration
             ).SetEase(pauseEase)
         );
 
         pauseSequence.Join(
-            pauseBG.DOFade(
-                overlayAlpha,
+            pauseMenuCanvasGroup.DOFade(
+                1f,
                 pauseAnimationDuration
-            )
+            ).SetEase(pauseEase)
         );
 
         pauseSequence.OnComplete(() =>
@@ -360,35 +405,143 @@ public class GameUIController : MonoBehaviour
 
         isTransitioning = true;
 
-        pauseMenu.DOKill();
+        if (isOptionsOpen)
+        {
+            optionsMenuPanel.DOKill();
+
+            optionsMenuPanel.position = closedTarget.position;
+
+            isOptionsOpen = false;
+            isOptionsTransitioning = false;
+        }
+
         pauseBG.DOKill();
+        pauseMenuCanvasGroup.DOKill();
 
         Sequence resumeSequence = DOTween.Sequence();
 
         resumeSequence.SetUpdate(true);
 
         resumeSequence.Join(
-            pauseMenu.DOMove(
-                closeTarget.position,
+            pauseBG.DOFade(
+                0f,
                 pauseAnimationDuration
             ).SetEase(resumeEase)
         );
 
         resumeSequence.Join(
-            pauseBG.DOFade(
+            pauseMenuCanvasGroup.DOFade(
                 0f,
                 pauseAnimationDuration
-            )
+            ).SetEase(resumeEase)
         );
 
         resumeSequence.OnComplete(() =>
         {
+            pauseMenuCanvasGroup.interactable = false;
+            pauseMenuCanvasGroup.blocksRaycasts = false;
+
             pauseBG.raycastTarget = false;
 
             Time.timeScale = 1f;
 
             isPaused = false;
             isTransitioning = false;
+        });
+    }
+
+
+    // ==================================
+    // OPTIONS MENU INITIALIZATION
+    // ==================================
+
+    private void InitializeOptionsMenu()
+    {
+        if (optionsMenuPanel == null ||
+            openTarget == null ||
+            closedTarget == null)
+        {
+            Debug.LogError("Options Menu references are missing!");
+            return;
+        }
+
+        optionsMenuPanel.anchoredPosition =
+            closedTarget.anchoredPosition;
+
+        isOptionsOpen = false;
+    }
+
+
+    // ==================================
+    // OPTIONS MENU SYSTEM
+    // ==================================
+
+    [Button("Toggle Options")]
+    public void ToggleOptions()
+    {
+        if (isOptionsTransitioning || isTransitioning)
+            return;
+
+        if (!isPaused)
+            return;
+
+        if (isOptionsOpen)
+            CloseOptions();
+        else
+            OpenOptions();
+    }
+
+
+    [Button("Open Options")]
+    public void OpenOptions()
+    {
+        if (isOptionsOpen || isOptionsTransitioning)
+            return;
+
+        if (!isPaused || isTransitioning)
+            return;
+
+        isOptionsTransitioning = true;
+        isOptionsOpen = true;
+
+        optionsMenuPanel.DOKill();
+
+        optionsMenuPanel.DOAnchorPos(
+            openTarget.anchoredPosition,
+            optionsAnimationDuration
+        )
+        .SetEase(optionsEase)
+        .SetUpdate(true)
+        .OnComplete(() =>
+        {
+            isOptionsTransitioning = false;
+        });
+    }
+
+
+    [Button("Close Options")]
+    public void CloseOptions()
+    {
+        if (!isOptionsOpen || isOptionsTransitioning)
+            return;
+
+        if (isTransitioning)
+            return;
+
+        isOptionsTransitioning = true;
+
+        optionsMenuPanel.DOKill();
+
+        optionsMenuPanel.DOAnchorPos(
+            closedTarget.anchoredPosition,
+            optionsAnimationDuration
+        )
+        .SetEase(optionsCloseEase)
+        .SetUpdate(true)
+        .OnComplete(() =>
+        {
+            isOptionsOpen = false;
+            isOptionsTransitioning = false;
         });
     }
 

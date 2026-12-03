@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class FirstPersonCamera : MonoBehaviour
 {
-    public float sensitivityX = 100f;
+    public float sensitivityX = 300f;
 
     private float yRotation;
 

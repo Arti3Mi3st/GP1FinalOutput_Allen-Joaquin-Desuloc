@@ -55,16 +55,6 @@ public class FeedbackUIController : MonoBehaviour
     [SerializeField]
     private Button loseMainMenuButton;
 
-
-    [Title("Scene Settings")]
-
-    [SerializeField]
-    private string gameplaySceneName = "GameScene";
-
-    [SerializeField]
-    private string mainMenuSceneName = "MainMenu";
-
-
     [Title("Animation Settings")]
 
     [SerializeField]
@@ -167,13 +157,13 @@ public class FeedbackUIController : MonoBehaviour
 
     public void RetryLevel()
     {
-        SceneManager.LoadScene(gameplaySceneName);
+        SceneManager.LoadScene("GameScene");
     }
 
 
     public void ReturnToMainMenu()
     {
-        SceneManager.LoadScene(mainMenuSceneName);
+        SceneManager.LoadScene("MainMenu");
     }
 
 
